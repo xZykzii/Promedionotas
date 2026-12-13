@@ -1,4 +1,4 @@
-const CACHE_NAME = 'promedios-ubb-v6';
+const CACHE_NAME = 'promedios-ubb-v7';
 
 const ASSETS = [
   '/Promedionotas/',

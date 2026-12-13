@@ -632,7 +632,7 @@
     }
 
     function aggregateSubjects(subjects) {
-      let total = 0, exact = 0, rounded = 0, isProvisional = false;
+      let total = 0, weightedSum = 0, isProvisional = false;
       for (const { sub, useWeights } of subjects) {
         const result = courseAverage(sub);
         if (result.avg === null) continue;
@@ -640,10 +640,11 @@
         const effective = useWeights && Number.isFinite(weight) && weight > 0 ? weight : 1;
         isProvisional ||= result.isProvisional;
         total += effective;
-        exact += result.avg * effective;
-        rounded += result.rounded1 * effective;
+        weightedSum += Number(result.displayGrade) * effective;
       }
-      return total > 0 ? { normal: exact / total, rounded: round1(rounded / total), isProvisional } : null;
+      if (!(total > 0)) return null;
+      const normal = weightedSum / total;
+      return { normal, rounded: round1(normal + NUMERIC_EPSILON), isProvisional };
     }
 
     function computeSemester(sem) {
@@ -749,9 +750,12 @@
     function courseAverage(sub) {
       const presentation = computeSubject(sub);
       const outcome = examOutcome(sub);
-      const hasFinal = ["exempt", "passed", "failed"].includes(outcome.status);
+      const hasExamFinal = ["passed", "failed"].includes(outcome.status);
+      const hasFinal = hasExamFinal || outcome.status === "exempt";
       const avg = hasFinal ? outcome.final : presentation.avg;
-      return { ...presentation, avg, rounded1: avg === null ? null : round1(avg),
+      const rounded1 = avg === null ? null : round1(avg);
+      const displayGrade = hasExamFinal ? safeFixed(avg, 2) : safeFixed(rounded1, 1);
+      return { ...presentation, avg, rounded1, displayGrade,
         isProvisional: !outcome.isComplete || (outcome.exam.isEnabled && !hasFinal) };
     }
 
@@ -970,7 +974,7 @@
 
           const avgText = document.createElement("span");
           avgText.className = "semester-list-avg";
-          avgText.textContent = `Actual: ${safeFixed(avg.normal, 2)}` + (avg.isProvisional ? " · Provisional" : "");
+          avgText.textContent = `Actual: ${safeFixed(avg.normal + NUMERIC_EPSILON, 2)}` + (avg.isProvisional ? " · Provisional" : "");
 
           meta.append(badge, avgText);
         } else {
@@ -1352,13 +1356,12 @@
         // Average display
         const avgEl  = sc.querySelector(".subject-average");
         const avgSub = sc.querySelector(".subject-average-sub");
+        avgEl.textContent = res.displayGrade;
         if (res.avg !== null) {
-          const hasExamFinal = ["passed", "failed"].includes(examOutcome(sub).status);
-          avgEl.textContent = hasExamFinal ? safeFixed(res.avg, 2) : safeFixed(res.rounded1, 1);
           avgEl.style.color = gradeColor(res.avg);
           avgSub.textContent = `Exacto: ${safeFixed(res.avg, 2)}` + (res.isProvisional ? " · Provisional" : "");
         } else {
-          avgEl.textContent = "—"; avgEl.style.color = ""; avgSub.textContent = "";
+          avgEl.style.color = ""; avgSub.textContent = "";
         }
 
         sc.querySelector(".subject-avg-label").textContent = sub.exam.isEnabled && res.isProvisional
@@ -1391,7 +1394,7 @@
       if (semAvg) {
         semAvgEl.textContent = safeFixed(semAvg.rounded, 1);
         semAvgEl.style.color = gradeColor(semAvg.rounded);
-        semAvgSub.textContent = `Exacto: ${safeFixed(semAvg.normal, 2)}` + (semAvg.isProvisional ? " · Provisional" : "");
+        semAvgSub.textContent = `Exacto: ${safeFixed(semAvg.normal + NUMERIC_EPSILON, 2)}` + (semAvg.isProvisional ? " · Provisional" : "");
       } else {
         semAvgEl.textContent = "—"; semAvgEl.style.color = ""; semAvgSub.textContent = "";
       }

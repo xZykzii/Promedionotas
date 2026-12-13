@@ -168,13 +168,16 @@ check("configuración antigua recibe aprobación directa en 4", call("normalizeE
 check("configuración malformada usa defaults", call("normalizeExam", []).isEnabled, true);
 check("valor objeto no se acepta como porcentaje", Number.isNaN(call("parseBoundedNumber", {}, 0, 100)), true);
 
-// Promedios finales exactos, ponderación por créditos y redondeo requerido.
+// Promedios del semestre a partir de la nota destacada de cada ramo.
 const weighted = { useWeights: true, subjects: [
   { ...subject(5.24), weight: "2" }, { ...subject(4.1), weight: "1" }
 ] };
-near("promedio exacto ponderado", call("computeSemester", weighted).normal, 4.86);
-check("promedio exacto sin redondear por curso", call("computeSemester", { subjects: [subject(5.24)] }).normal, 5.24);
-near("redondeo del curso por separado", call("computeSemester", { subjects: [subject(5.24)] }).rounded, 5.2);
+near("promedio exacto pondera las notas visibles", call("computeSemester", weighted).normal, (5.2 * 2 + 4.1) / 3);
+near("exacto promedia los números destacados", call("computeSemester", { subjects: [subject(5.19), subject(5.34), noGrades] }).normal, 5.25);
+near("redondeado sale de ese mismo promedio", call("computeSemester", { subjects: [subject(5.19), subject(5.34), noGrades] }).rounded, 5.3);
+const mixedGrades = { subjects: [subject(5.99), subject(3.5, { grade: "4.9" })] };
+near("exacto incluye la integradora con los dos decimales visibles", call("computeSemester", mixedGrades).normal, 5.03);
+near("redondeado usa la integradora tal como se muestra", call("computeSemester", mixedGrades).rounded, 5.0);
 near("redondeo seguro hacia arriba", call("ceilGrade", 4.75000000001), 4.8);
 near("no sube décima por error binario", call("ceilGrade", 5.500000000000001), 5.5);
 
@@ -182,7 +185,7 @@ near("no sube décima por error binario", call("ceilGrade", 5.500000000000001), 
 const firstSemester = { subjects: [subject(3.5, { grade: "4.8" })] };
 const secondSemester = { subjects: [subject(5.24)] };
 near("primer semestre conserva su final", call("computeSemester", firstSemester).normal, 4.02);
-near("segundo semestre tiene su propio promedio", call("computeSemester", secondSemester).normal, 5.24);
+near("segundo semestre tiene su propio promedio", call("computeSemester", secondSemester).normal, 5.2);
 secondSemester.subjects[0].evaluations[0].grade = "2";
 near("editar otro semestre no altera el primero", call("computeSemester", firstSemester).normal, 4.02);
 check("primer semestre completo", call("computeSemester", firstSemester).isProvisional, false);
